@@ -22,7 +22,8 @@ interface ContactSheetProps {
 export function ContactSheet({ open, onClose }: ContactSheetProps) {
   const closeTimerRef = useRef<number | undefined>(undefined);
 
-  useEffect(() => () => window.clearTimeout(closeTimerRef.current), []);
+  // 닫고 곧바로 다시 열었을 때 이전 메일 보내기 타이머가 새로 연 시트를 닫지 않게 한다
+  useEffect(() => () => window.clearTimeout(closeTimerRef.current), [open]);
 
   const copyAddress = async () => {
     let copied = true;
