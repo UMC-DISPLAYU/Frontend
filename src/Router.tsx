@@ -535,7 +535,7 @@ export const router = createBrowserRouter([
         errorElement: <RouteErrorView />,
       },
 
-      // 약관 문서(?doc=service | privacy | privacy-notice)는 프로토타입에 냅바 · 푸터가 없어 Layout 밖에 둔다
+      // 약관 문서(?doc=service | privacy | privacy-notice | faq)는 프로토타입에 냅바 · 푸터가 없어 Layout 밖에 둔다
       {
         path: '/policy',
         element: <PolicyPage />,

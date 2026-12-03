@@ -26,6 +26,8 @@ type SettingsDrawerProps = {
   schoolName?: string;
   onLogout: () => void;
   onWithdraw: () => void;
+  /** 드로어를 닫고 문의하기 시트를 연다 */
+  onContact: () => void;
 };
 
 export function SettingsDrawer({
@@ -37,6 +39,7 @@ export function SettingsDrawer({
   schoolName,
   onLogout,
   onWithdraw,
+  onContact,
 }: SettingsDrawerProps) {
   const navigate = useNavigate();
   const titleId = useId();
@@ -177,6 +180,14 @@ export function SettingsDrawer({
             <Link className={FOOTER_LINK_CLASS} replace to="/policy?doc=privacy">
               개인정보처리방침
             </Link>
+            <span aria-hidden="true" className="h-2.5 border-l border-primary" />
+            <button
+              className={cn(FOOTER_LINK_CLASS, 'cursor-pointer')}
+              onClick={onContact}
+              type="button"
+            >
+              문의하기
+            </button>
           </nav>
           <small className="typography-body-sm-regular mt-2 block text-tertiary">
             © 2026 displayU. All rights reserved.
