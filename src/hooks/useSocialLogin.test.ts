@@ -4,6 +4,7 @@ import { useSocialLogin } from './useSocialLogin';
 
 const h = vi.hoisted(() => ({
   calls: [] as string[],
+  accessToken: null as string | null,
   location: { href: '' },
   kakaoUrl: vi.fn(),
   googleUrl: vi.fn(),
@@ -29,7 +30,7 @@ vi.mock('@/hooks/queries/useAuth', () => ({
 vi.mock('@/stores/authStore', () => ({
   useAuthStore: Object.assign(vi.fn(), {
     getState: () => ({
-      accessToken: 'previous-account-token',
+      accessToken: h.accessToken,
       clearAccessToken: h.clearAccessToken,
     }),
     subscribe: vi.fn(),
@@ -44,6 +45,7 @@ vi.mock('@/utils/pendingRedirect', () => ({
 
 beforeEach(() => {
   h.calls = [];
+  h.accessToken = 'previous-account-token';
   h.location = {
     get href() {
       return '';
@@ -75,6 +77,17 @@ describe('useSocialLogin', () => {
       expect(h.calls).toEqual(['clearAccessToken', `redirect:${authorizationUrl}`]);
     },
   );
+
+  // 다른 탭이 저장소에만 남긴 토큰도 지워야 하므로 메모리 토큰 유무와 상관없이 지우는지 확인한다
+  it('메모리에 토큰이 없어도 로그인 화면으로 떠나기 직전에 저장된 토큰을 지운다', async () => {
+    const authorizationUrl = 'https://kauth.kakao.com/oauth/authorize';
+    h.accessToken = null;
+    h.kakaoUrl.mockResolvedValue({ authorizationUrl });
+
+    await useSocialLogin().startLogin('kakao');
+
+    expect(h.calls).toEqual(['clearAccessToken', `redirect:${authorizationUrl}`]);
+  });
 
   it('로그인 주소를 받지 못하면 토큰을 지우지 않고 이동하지 않는다', async () => {
     h.kakaoUrl.mockRejectedValue(new Error('network'));
