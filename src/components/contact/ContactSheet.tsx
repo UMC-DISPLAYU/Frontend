@@ -45,12 +45,9 @@ export function ContactSheet({ open, onClose }: ContactSheetProps) {
     <Overlay
       open={open}
       onClose={onClose}
-      // Overlay 의 제목 위 여백을 프로토타입 제목 위치(시트 위에서 32px)에 맞춘다
-      title={<span className="-mt-1 block tablet:mt-2">문의하기</span>}
-      showCloseButton={false}
-      className="tablet:pb-4 tablet:shadow-none"
+      title="문의하기"
       footer={
-        <div className="mt-1 grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => void copyAddress()}
