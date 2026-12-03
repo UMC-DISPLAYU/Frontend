@@ -73,6 +73,9 @@ export function useSocialLogin(redirectPath?: string) {
           : await googleAuthorizationUrl.mutateAsync();
 
       setIsRedirecting(true);
+      // 이전 계정 토큰이 남아 있으면 돌아왔을 때 새 로그인 대신 그 토큰을 쓴다.
+      // 다른 탭이 저장소에만 남긴 토큰도 있으므로 메모리에 토큰이 없어도 지운다
+      useAuthStore.getState().clearAccessToken();
       window.location.href = authorizationUrl;
     } catch {
       clearPendingRedirect();
