@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { ConfirmDialog, ErrorView } from '@/components/common';
+import { ContactSheet } from '@/components/contact';
 import { ReceivedInvitationsFlow, useReceivedInvitationsSheet } from '@/components/invitation';
 import { PageContainer } from '@/components/layout';
 import {
@@ -80,6 +81,7 @@ export function MyPage() {
   const [searchParams, replaceSearchParams] = useReplaceSearchParams();
   const activeTab = parseTab(searchParams.get('tab'));
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isContactOpen, setIsContactOpen] = useState(false);
   const [dialog, setDialog] = useState<DialogKey | null>(null);
 
   const userQuery = useUserMe();
@@ -350,6 +352,10 @@ export function MyPage() {
           isVerified={user.isVerified}
           nickname={nickname}
           onClose={() => setIsDrawerOpen(false)}
+          onContact={() => {
+            setIsDrawerOpen(false);
+            setIsContactOpen(true);
+          }}
           onLogout={() => setDialog('logout')}
           onWithdraw={() =>
             setDialog(artistSummary.isLeaderOfAnyDisplay ? 'withdrawBlocked' : 'withdraw')
@@ -375,6 +381,8 @@ export function MyPage() {
       />
 
       <ReceivedInvitationsFlow onClose={invitationsSheet.close} open={invitationsSheet.isOpen} />
+
+      <ContactSheet onClose={() => setIsContactOpen(false)} open={isContactOpen} />
 
       <ConfirmDialog
         cancelLabel="나중에"
