@@ -677,7 +677,16 @@ export interface CreateDisplayInvitationLinkResponseDataDto {
   invitationUrl: string;
 }
 
-/* PATCH /display/{displayId}/invitation/disable */
+/*
+ * GET /display/{displayId}/invitation — 팀장만. 링크가 없으면 만들고, 있으면 같은 URL을 돌려줍니다.
+ * 꺼진 링크는 410(DISPLAY_INVITATION_DISABLED), 원본 토큰이 없는 예전 링크는 409(DISPLAY_INVITATION_REISSUE_REQUIRED)이고 링크를 바꾸지 않습니다.
+ */
+export interface GetDisplayInvitationLinkResponseDataDto {
+  displayId: number;
+  invitationUrl: string;
+}
+
+/* PATCH /display/{displayId}/invitation — body { enabled: false } 로 끕니다. */
 export interface DisableDisplayInvitationLinkResponseDataDto {
   displayId: number;
   invitationDisabledAt: string;

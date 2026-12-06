@@ -30,8 +30,11 @@ export function InviteLinkCard({
   invitationDisabledAt,
 }: InviteLinkCardProps) {
   const toggle = useToggleDisplayInvitationLink(displayId);
-  const { data: invitationUrl, isError: isUrlError } = useDisplayInvitationUrl(displayId);
   const savedEnabled = Boolean(invitationToken) && !invitationDisabledAt;
+  const { data: invitationUrl, isError: isUrlError } = useDisplayInvitationUrl(
+    displayId,
+    savedEnabled,
+  );
   // 요청 중에는 누른 쪽으로 먼저 보여준다. 실패하면 서버 값으로 돌아간다
   const enabled = toggle.isPending ? toggle.variables : savedEnabled;
   const link = savedEnabled ? (invitationUrl ?? '') : '';
@@ -107,7 +110,9 @@ export function InviteLinkCard({
           type="text"
           readOnly
           value={enabled ? link : ''}
-          placeholder="초대 링크 꺼짐"
+          placeholder={
+            enabled ? (isUrlError ? '링크를 불러오지 못했어요' : undefined) : '초대 링크 꺼짐'
+          }
           aria-label="초대 링크"
           disabled={!enabled}
           onFocus={(event) => event.currentTarget.select()}

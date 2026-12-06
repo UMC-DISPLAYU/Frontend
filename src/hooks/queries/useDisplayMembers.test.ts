@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiError } from '@/api/apiError';
 import { queryKeys } from '@/api/queryKeys';
 
 import {
   useCancelDisplayInvitation,
   useChangeDisplayMemberRole,
+  useDisplayInvitationUrl,
   useInviteDisplayMember,
   useRemoveDisplayMember,
   useToggleDisplayInvitationLink,
@@ -12,6 +14,7 @@ import {
 } from './useDisplayMembers';
 
 const h = vi.hoisted(() => ({
+  cancelQueries: vi.fn(),
   invalidateQueries: vi.fn(),
   setQueryData: vi.fn(),
   api: {
@@ -19,6 +22,7 @@ const h = vi.hoisted(() => ({
     changeDisplayMemberRole: vi.fn(),
     createDisplayInvitation: vi.fn(),
     disableDisplayInvitation: vi.fn(),
+    getDisplayInvitation: vi.fn(),
     getDisplayMembers: vi.fn(),
     inviteDisplayMember: vi.fn(),
     removeDisplayMember: vi.fn(),
@@ -31,6 +35,7 @@ vi.mock('@tanstack/react-query', () => ({
   useMutation: (options: unknown) => options,
   useQuery: (options: unknown) => options,
   useQueryClient: () => ({
+    cancelQueries: h.cancelQueries,
     invalidateQueries: h.invalidateQueries,
     setQueryData: h.setQueryData,
   }),
@@ -39,6 +44,7 @@ vi.mock('@/api/endpoints', () => h.api);
 
 type MutationOptions = {
   mutationFn: (variables?: unknown) => unknown;
+  onMutate: () => unknown;
   onSuccess: (data?: unknown) => unknown;
 };
 const options = (hook: unknown) => hook as MutationOptions;
@@ -76,6 +82,65 @@ describe('useInviteDisplayMember', () => {
   });
 });
 
+describe('useDisplayInvitationUrl', () => {
+  type QueryOptions = {
+    queryFn: (context: { signal: AbortSignal }) => Promise<unknown>;
+    enabled: boolean;
+  };
+  const queryOptions = (hook: unknown) => hook as QueryOptions;
+
+  it('링크가 켜져 있으면 조회 API로 주소를 받고 다시 발급하지 않는다', async () => {
+    const url = 'https://www.displayu.co.kr/display/invitation/raw-token';
+    const { signal } = new AbortController();
+    h.api.getDisplayInvitation.mockResolvedValue({ displayId: 7, invitationUrl: url });
+    const { queryFn, enabled } = queryOptions(useDisplayInvitationUrl(7, true));
+
+    expect(enabled).toBe(true);
+    await expect(queryFn({ signal })).resolves.toBe(url);
+    expect(h.api.getDisplayInvitation).toHaveBeenCalledWith(7, signal);
+    expect(h.api.createDisplayInvitation).not.toHaveBeenCalled();
+  });
+
+  it('원본 토큰이 없는 기존 링크(409)면 다시 발급하지 않고 그대로 던진다', async () => {
+    const error = new ApiError('재발급 필요', {
+      code: 'DISPLAY_INVITATION_REISSUE_REQUIRED',
+      status: 409,
+    });
+    h.api.getDisplayInvitation.mockRejectedValue(error);
+    const { queryFn } = queryOptions(useDisplayInvitationUrl(7, true));
+
+    await expect(queryFn({ signal: new AbortController().signal })).rejects.toBe(error);
+    expect(h.api.createDisplayInvitation).not.toHaveBeenCalled();
+    expect(h.invalidateQueries).not.toHaveBeenCalled();
+  });
+
+  it('꺼진 링크(410)면 던지고 전시 상세를 다시 받아 꺼짐으로 바꾼다', async () => {
+    const error = new ApiError('비활성화', { code: 'DISPLAY_INVITATION_DISABLED', status: 410 });
+    h.api.getDisplayInvitation.mockRejectedValue(error);
+    const { queryFn } = queryOptions(useDisplayInvitationUrl(7, true));
+
+    await expect(queryFn({ signal: new AbortController().signal })).rejects.toBe(error);
+    expect(invalidatedKeys()).toEqual([queryKeys.displays.detail(7)]);
+    expect(h.api.createDisplayInvitation).not.toHaveBeenCalled();
+  });
+
+  it('다른 오류는 다시 발급하지 않고 그대로 던진다', async () => {
+    const error = new ApiError('서버 오류', { code: 'INTERNAL_SERVER_ERROR', status: 500 });
+    h.api.getDisplayInvitation.mockRejectedValue(error);
+    const { queryFn } = queryOptions(useDisplayInvitationUrl(7, true));
+
+    await expect(queryFn({ signal: new AbortController().signal })).rejects.toBe(error);
+    expect(h.api.createDisplayInvitation).not.toHaveBeenCalled();
+    expect(h.invalidateQueries).not.toHaveBeenCalled();
+  });
+
+  it('링크가 꺼져 있거나 전시 id 가 없으면 조회하지 않는다', () => {
+    expect(queryOptions(useDisplayInvitationUrl(7, false)).enabled).toBe(false);
+    expect(queryOptions(useDisplayInvitationUrl(0, true)).enabled).toBe(false);
+    expect(queryOptions(useDisplayInvitationUrl(Number.NaN, true)).enabled).toBe(false);
+  });
+});
+
 describe('useToggleDisplayInvitationLink', () => {
   it('켜면 발급 응답의 invitationUrl 을, 끄면 null 을 돌려준다', async () => {
     const url = 'https://www.displayu.co.kr/display/invitation/raw-token';
@@ -98,6 +163,16 @@ describe('useToggleDisplayInvitationLink', () => {
     await expect(onSuccess(url)).resolves.toBeUndefined();
     expect(h.setQueryData).toHaveBeenCalledWith(queryKeys.displays.invitationUrl(7), url);
     expect(invalidatedKeys()).toEqual([queryKeys.displays.detail(7)]);
+  });
+
+  it('바꾸기 전에 진행 중인 링크 조회를 취소한다(옛 링크가 캐시를 덮어쓰지 않게)', async () => {
+    h.cancelQueries.mockResolvedValue(undefined);
+    const { onMutate } = options(useToggleDisplayInvitationLink(7));
+
+    await onMutate();
+    expect(h.cancelQueries).toHaveBeenCalledWith({
+      queryKey: queryKeys.displays.invitationUrl(7),
+    });
   });
 
   it('끄면 캐시에 남은 링크 주소를 지운다', async () => {
