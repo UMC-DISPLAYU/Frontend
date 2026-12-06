@@ -1,11 +1,13 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { ApiError } from '@/api/apiError';
 import type { ChangeDisplayMemberRoleRequestDto } from '@/api/dto';
 import {
   cancelDisplayInvitation,
   changeDisplayMemberRole,
   createDisplayInvitation,
   disableDisplayInvitation,
+  getDisplayInvitation,
   getDisplayMembers,
   inviteDisplayMember,
   removeDisplayMember,
@@ -51,17 +53,29 @@ export const useInviteDisplayMember = (displayId: number) => {
 };
 
 /*
- * 전시 상세의 invitationToken 은 해시된 값이라 링크로 쓸 수 없고, 원본 토큰이 담긴 주소는 발급(POST) 응답의
- * invitationUrl 로만 받는다. 그래서 발급 응답을 캐시에 넣어 두고 화면은 이 값을 읽는다(서버 조회 없음).
+ * 전시 상세의 invitationToken 은 해시된 값이라 링크로 쓸 수 없어 초대 링크 조회 API로 주소를 받는다.
+ * 조회는 링크가 없으면 새로 만들고 꺼진 링크에는 410 을 주므로, 켜져 있을 때만 부른다.
+ * 원본 토큰이 없는 예전 링크(409)는 다시 발급하지 않고 실패로 둔다. 토글을 껐다 켜면 새 링크가 생긴다.
  */
-export const useDisplayInvitationUrl = (displayId: number) =>
-  useQuery<string | null>({
+export const useDisplayInvitationUrl = (displayId: number, linkEnabled: boolean) => {
+  const queryClient = useQueryClient();
+
+  return useQuery<string | null>({
     queryKey: queryKeys.displays.invitationUrl(displayId),
-    queryFn: () => null,
-    enabled: false,
-    staleTime: Infinity,
-    gcTime: Infinity,
+    queryFn: async ({ signal }) => {
+      try {
+        return (await getDisplayInvitation(displayId, signal)).invitationUrl;
+      } catch (error) {
+        // 다른 곳에서 링크를 껐다. 전시 상세를 다시 받아 꺼짐으로 보이게 한다
+        if (error instanceof ApiError && error.code === 'DISPLAY_INVITATION_DISABLED') {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.displays.detail(displayId) });
+        }
+        throw error;
+      }
+    },
+    enabled: displayId > 0 && linkEnabled,
   });
+};
 
 /* 켜면 새 초대 링크를 발급하고, 끄면 지금 링크를 비활성화합니다. */
 export const useToggleDisplayInvitationLink = (displayId: number) => {
@@ -76,6 +90,9 @@ export const useToggleDisplayInvitationLink = (displayId: number) => {
       const { invitationUrl } = await createDisplayInvitation(displayId);
       return invitationUrl;
     },
+    // 진행 중인 조회가 끄는 도중 끝나 옛 링크를 캐시에 덮어쓰지 않게 취소한다
+    onMutate: () =>
+      queryClient.cancelQueries({ queryKey: queryKeys.displays.invitationUrl(displayId) }),
     // 켜짐 · 꺼짐은 전시 상세로 판단하므로 다시 받을 때까지 요청 중 상태를 유지합니다
     onSuccess: (invitationUrl) => {
       queryClient.setQueryData(queryKeys.displays.invitationUrl(displayId), invitationUrl);

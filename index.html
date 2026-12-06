@@ -262,6 +262,9 @@
         if (/[?&]accessToken=/.test(location.search)) return;
         // 저장소를 못 쓰면 한 번만 보여 줄 수 없으니 띄우지 않는다
         try {
+          // OAuth 는 ?accessToken= 없이 /home 으로 돌아온다. 로그인 전에 남긴 복귀 경로가 있으면 곧바로 그 화면으로 가므로 띄우지도 기록하지도 않는다
+          // 키는 src/utils/pendingRedirect.ts 의 PENDING_REDIRECT_KEY 와 같아야 한다
+          if (sessionStorage.getItem('pending-redirect')) return;
           if (localStorage.getItem('du.splash')) return;
           localStorage.setItem('du.splash', '1');
         } catch (e) {

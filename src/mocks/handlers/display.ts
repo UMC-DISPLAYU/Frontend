@@ -5,7 +5,7 @@ import { isContentHiddenBeforeOpen } from '@/mocks/data/contentOpen';
 import { findMockDisplay, mockDb, okStatus, posterFitFields } from '@/mocks/data/repository';
 import { teamOf } from '@/mocks/handlers/displayMember';
 import { created, fail, noContent, paths, readJson, success, toNumber } from '@/mocks/response';
-import { hasMockScenario } from '@/mocks/scenario';
+import { hasMockScenario, MOCK_DELAY_MS } from '@/mocks/scenario';
 import { compareBySort, matchesSearchWord } from '@/mocks/searchText';
 
 const now = () => new Date().toISOString();
@@ -124,6 +124,9 @@ const displayDetailResponse = (displayId: number) => {
 
 /* 목 전시는 모두 내가 대표자라, 관리자 · 팀원 화면은 ?mock=display-manager | display-member 로 확인한다 */
 const MOCK_OTHER_LEADER_ID = 9001;
+
+/* 초대 링크 재발급 시나리오(`?mock=invite-reissue`)에서 POST 로 다시 발급한 전시. 새로고침하면 처음부터 409 */
+const reissuedInvitationDisplayIds = new Set<number>();
 
 const withMockTeamRole = (detail: ReturnType<typeof displayDetailResponse>) => {
   const role = hasMockScenario('display-manager')
@@ -799,6 +802,40 @@ export const displayHandlers = [
       ),
     ),
   ),
+  /* 처음 부르면 링크를 만들고, 이후에는 같은 링크를 돌려준다. 꺼진 링크는 다시 켜지 않고 410 을 준다. */
+  ...paths('/api/v1/display/{displayId}/invitation').map((path) =>
+    http.get(path, async ({ params }) => {
+      const displayId = toNumber(params.displayId, 101);
+      const display = findDisplay(displayId);
+      const route = '/api/v1/display/{displayId}/invitation';
+
+      if (hasMockScenario('invite-slow')) await delay(MOCK_DELAY_MS);
+      // 실서버처럼 팀장만 조회할 수 있다
+      if (hasMockScenario('display-manager') || hasMockScenario('display-member')) {
+        return fail(route, 403, 'FORBIDDEN', '접근 권한이 없어요.');
+      }
+      if (hasMockScenario('invite-get-fail')) {
+        return fail(route, 500, 'INTERNAL_SERVER_ERROR', '서버 오류가 발생했어요.');
+      }
+      if (hasMockScenario('invite-reissue') && !reissuedInvitationDisplayIds.has(displayId)) {
+        return fail(
+          route,
+          409,
+          'DISPLAY_INVITATION_REISSUE_REQUIRED',
+          '초대 링크를 다시 발급해야 해요.',
+        );
+      }
+      if (display.invitationDisabledAt) {
+        return fail(route, 410, 'DISPLAY_INVITATION_DISABLED', '비활성화된 초대 링크예요.');
+      }
+      if (!display.invitationToken) display.invitationToken = `mock-invitation-${displayId}`;
+
+      return success(route, {
+        displayId,
+        invitationUrl: `${window.location.origin}/display/invitation/${display.invitationToken}`,
+      });
+    }),
+  ),
   /*
    * 초대 링크 활성/비활성 상태는 전시 상세(invitationToken/invitationDisabledAt)로 판단하므로
    * 응답만 만들지 말고 mockDb의 전시 데이터에 실제로 반영해야 토글이 유지됩니다.
@@ -807,11 +844,19 @@ export const displayHandlers = [
     http.post(path, ({ params }) => {
       const displayId = toNumber(params.displayId, 101);
       const display = findDisplay(displayId);
+      const route = '/api/v1/display/{displayId}/invitation';
+
+      if (hasMockScenario('invite-toggle-fail')) {
+        return fail(route, 500, 'INTERNAL_SERVER_ERROR', '서버 오류가 발생했어요.');
+      }
       /*
        * 실제로는 재발급 시 새 토큰으로 교체되지만, MSW는 새로고침하면 상태가 초기화되어
        * 방금 만든 링크를 새 탭에서 열 수 없습니다. 확인 편의를 위해 고정 토큰을 씁니다.
+       * 재발급 시나리오에서만 바뀐 링크인 걸 알 수 있게 토큰 끝을 바꾼다.
        */
-      const token = `mock-invitation-${displayId}`;
+      const reissue = hasMockScenario('invite-reissue');
+      const token = `mock-invitation-${displayId}${reissue ? '-reissued' : ''}`;
+      if (reissue) reissuedInvitationDisplayIds.add(displayId);
 
       display.invitationToken = token;
       display.invitationDisabledAt = null;
@@ -826,6 +871,14 @@ export const displayHandlers = [
     http.patch(path, async ({ params, request }) => {
       const displayId = toNumber(params.displayId, 101);
       const display = findDisplay(displayId);
+      if (hasMockScenario('invite-toggle-fail')) {
+        return fail(
+          '/api/v1/display/{displayId}/invitation',
+          500,
+          'INTERNAL_SERVER_ERROR',
+          '서버 오류가 발생했어요.',
+        );
+      }
       const body = await readJson<{ enabled?: boolean }>(request);
       const invitationDisabledAt = body.enabled === false ? now() : null;
 

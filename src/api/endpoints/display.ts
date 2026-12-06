@@ -25,6 +25,7 @@ import type {
   GetArtistDisplaysResponseDataDto,
   GetClosingSoonDisplaysRequestDto,
   GetClosingSoonDisplaysResponseDataDto,
+  GetDisplayInvitationLinkResponseDataDto,
   GetDisplayMapRequestDto,
   GetDisplayMapResponseDataDto,
   GetDisplayReviewRepliesRequestDto,
@@ -175,6 +176,13 @@ export const updateMyDisplayNickname = async (
 // GET /v1/display/invitation/:token
 export const getDisplayInvitationByToken = async (token: string): Promise<DisplayDetailDto> =>
   apiRequest(`/v1/display/invitation/${token}`);
+
+// GET /v1/display/:displayId/invitation
+export const getDisplayInvitation = async (
+  displayId: number,
+  signal?: AbortSignal,
+): Promise<GetDisplayInvitationLinkResponseDataDto> =>
+  apiRequest(`/v1/display/${displayId}/invitation`, { signal });
 
 // POST /v1/display/:displayId/invitation
 export const createDisplayInvitation = async (

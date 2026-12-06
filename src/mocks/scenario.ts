@@ -18,10 +18,20 @@ export type MockScenario =
   /** 전시 작품 목록을 비워 준다. 작품 탭이 빠지는지 확인용(예: `/display/106?mock=display-no-works` → 후기 탭만) */
   | 'display-no-works'
   /** 마이 보관함(전시 · 작품 · 작가)을 비워 준다. 빈 상태 확인용(예: `/my?mock=archive-empty`) */
-  | 'archive-empty';
+  | 'archive-empty'
+  /** 팀원 관리 초대 링크 조회가 원본 없는 기존 링크(409)를 준다. 토글을 껐다 켜면 새 링크로 바뀐다(예: `/exhibition/101/team?mock=invite-reissue`) */
+  | 'invite-reissue'
+  /** 조회 실패(500) */
+  | 'invite-get-fail'
+  /** 조회 지연 */
+  | 'invite-slow'
+  /** 토글 켜기 · 끄기 실패(500) */
+  | 'invite-toggle-fail';
 
+// Node 테스트(msw/node)에는 페이지 주소가 없다
 export const hasMockScenario = (scenario: MockScenario) =>
-  new URLSearchParams(window.location.search).getAll('mock').includes(scenario);
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location?.search).getAll('mock').includes(scenario);
 
 export const MOCK_NICKNAMES = {
   /** 중복 확인: 사용 중인 닉네임 */
