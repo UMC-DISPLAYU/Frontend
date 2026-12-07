@@ -57,15 +57,3 @@ export function hideUnderlay() {
   underlay?.remove();
   underlay = null;
 }
-
-/**
- * 쓸어서 돌아간 화면의 목록 등장 애니메이션을 끝난 상태로 둔다. 다시 재생되면 뒤에 깔았던 화면에서
- * 카드가 사라졌다 올라오는 것처럼 튄다. 이동을 그린 뒤 · 첫 페인트 전(rAF)에 처리한다
- */
-export function skipReturnAnimations() {
-  requestAnimationFrame(() => {
-    document.querySelectorAll('#root .animate-rise').forEach((el) => {
-      el.getAnimations().forEach((animation) => animation.finish());
-    });
-  });
-}

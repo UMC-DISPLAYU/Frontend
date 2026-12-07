@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link, matchPath, useLocation } from 'react-router-dom';
 
 import { useLoginRequiredModal } from '@/hooks/usePermissionRequiredModal';
@@ -12,6 +13,8 @@ import {
   UserOutlineIcon,
   UserSelectedIcon,
 } from './NavbarIcons';
+import { NavbarTabPreview } from './NavbarTabPreview';
+import { useNavbarTabSwipe } from './useNavbarTabSwipe';
 
 const NAV_ITEMS = [
   {
@@ -37,25 +40,44 @@ const NAV_ITEMS = [
     end: true,
     label: '마이',
     path: '/my',
+    requiresLogin: true,
   },
 ];
 
-const SLIDE = 'transition-transform duration-base ease-emphasized will-change-transform';
+const SLIDE =
+  'transition-transform duration-base ease-emphasized will-change-transform group-data-swiping/navbar:transition-none';
 
-export function Navbar() {
+type NavbarProps = {
+  /** 탭 경로별 화면. 탭 사이를 가로로 밀 때 옆 탭을 미리 그리는 데 쓴다 */
+  tabPages?: Partial<Record<string, ReactNode>>;
+};
+
+export function Navbar({ tabPages }: NavbarProps) {
   const { pathname } = useLocation();
   const accessToken = useAuthStore((state) => state.accessToken);
   const { loginModal, openLoginModal } = useLoginRequiredModal('/my');
 
   const activeIndex = NAV_ITEMS.findIndex(({ end, path }) => matchPath({ end, path }, pathname));
+  const { navRef, previewPath, previewRef } = useNavbarTabSwipe({
+    tabs: NAV_ITEMS,
+    activeIndex,
+    isLoggedIn: Boolean(accessToken),
+    onLoginRequired: openLoginModal,
+  });
+  const previewPage = previewPath ? tabPages?.[previewPath] : null;
+  // 탭 스와이프 중에는 넘긴 정도(--navbar-swipe, -1 ~ 1)만큼 알약이 손가락을 따라간다
+  const pillPosition = `(${activeIndex} + var(--navbar-swipe, 0))`;
 
   return (
-    // view-transition-name: 페이지 전환 스냅샷에서 냅바를 따로 떼어 알약 이동이 끊기지 않게 한다(index.css)
     <nav
+      ref={navRef}
       aria-label="하단 메뉴"
-      className="pointer-events-none fixed inset-x-0 bottom-safe-area-bottom z-50 flex justify-center [view-transition-name:navbar]"
+      className="group/navbar pointer-events-none fixed inset-x-0 bottom-safe-area-bottom z-50 flex justify-center"
     >
       {loginModal}
+      {previewPath && previewPage && (
+        <NavbarTabPreview page={previewPage} path={previewPath} previewRef={previewRef} />
+      )}
       <div className="pointer-events-auto relative flex h-14 w-56.5 items-center rounded-circle border border-secondary bg-primary-black p-1">
         {/* 선택 알약 하나를 옮긴다. 안의 채움 아이콘 줄은 반대로 같이 움직여 제자리에 머물고,
             알약이 지나가는 자리에서만 보여 선 → 채움 아이콘이 위치에 따라 바뀐다 */}
@@ -66,12 +88,12 @@ export function Navbar() {
               'pointer-events-none absolute top-1 left-1 z-2 h-11.5 w-18 overflow-hidden rounded-circle bg-zinc-800',
               SLIDE,
             )}
-            style={{ transform: `translateX(${activeIndex * 100}%)` }}
+            style={{ transform: `translateX(calc(${pillPosition} * 100%))` }}
           >
             <span
               className={cn('absolute inset-y-0 left-0 flex', SLIDE)}
               style={{
-                transform: `translateX(calc(${activeIndex} * -100% / ${NAV_ITEMS.length}))`,
+                transform: `translateX(calc(${pillPosition} * -100% / ${NAV_ITEMS.length}))`,
               }}
             >
               {NAV_ITEMS.map(({ ActiveIcon, activeIconClassName, path }) => (
@@ -83,7 +105,7 @@ export function Navbar() {
           </span>
         )}
 
-        {NAV_ITEMS.map(({ Icon, label, path }, index) => {
+        {NAV_ITEMS.map(({ Icon, label, path, requiresLogin }, index) => {
           const isActive = index === activeIndex;
 
           return (
@@ -97,9 +119,8 @@ export function Navbar() {
                 !isActive && 'hover:text-zinc-400',
               )}
               to={path}
-              viewTransition
               onClick={(e) => {
-                if (path === '/my' && !accessToken) {
+                if (requiresLogin && !accessToken) {
                   e.preventDefault();
                   openLoginModal();
                 }

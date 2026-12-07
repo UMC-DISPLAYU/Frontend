@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 
 import { Outlet, useLocation, useMatches } from 'react-router-dom';
 
@@ -10,7 +10,12 @@ import { FooterContext } from './FooterContext';
 import { Navbar } from './Navbar';
 import { useReportNavbarPresence } from './navbarPresence';
 
-export function Layout() {
+type LayoutProps = {
+  /** 냅바 탭 경로별 화면. 탭 사이를 가로로 밀 때 옆 탭을 미리 그린다(Navbar) */
+  navbarTabPages?: Partial<Record<string, ReactNode>>;
+};
+
+export function Layout({ navbarTabPages }: LayoutProps) {
   const location = useLocation();
   const matches = useMatches();
   const [manualNavbarHidden, setManualNavbarHidden] = useState(false);
@@ -55,7 +60,7 @@ export function Layout() {
           <Outlet />
         </main>
 
-        {isNavbarVisible && <Navbar />}
+        {isNavbarVisible && <Navbar tabPages={navbarTabPages} />}
       </div>
     </FooterContext.Provider>
   );

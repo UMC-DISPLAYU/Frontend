@@ -182,6 +182,13 @@ const validateNumericId =
     return null;
   };
 
+// 냅바 탭 사이를 밀 때 옆 탭을 미리 그리는 데도 쓴다. 라우트와 같은 lazy 컴포넌트라 이동하면 바로 그려진다
+const NAVBAR_TAB_PAGES = {
+  '/home': <HomePage />,
+  '/search': <ExplorePage />,
+  '/my': <MyPage />,
+};
+
 export const router = createBrowserRouter([
   {
     // 모든 라우트 공통(스크롤 복원 · 토스트 · 오버레이 기록 정리 · 키보드 추적). 냅바 · 푸터는 Layout 이 맡는다
@@ -190,7 +197,7 @@ export const router = createBrowserRouter([
     children: [
       {
         path: '/',
-        element: <Layout />,
+        element: <Layout navbarTabPages={NAVBAR_TAB_PAGES} />,
         // 잘못된 id(loader 404) · 렌더 중 오류가 모두 여기로 올라온다. RootLayout(토스트 · 스크롤 복원)은 남긴다
         errorElement: <RouteErrorView />,
         children: [
