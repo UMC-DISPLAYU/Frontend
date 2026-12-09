@@ -48,11 +48,13 @@ const SLIDE =
   'transition-transform duration-base ease-emphasized will-change-transform group-data-swiping/navbar:transition-none';
 
 type NavbarProps = {
+  /** 아래로 스크롤하는 중이면 true. 화면 아래로 내려 숨긴다 */
+  hidden?: boolean;
   /** 탭 경로별 화면. 탭 사이를 가로로 밀 때 옆 탭을 미리 그리는 데 쓴다 */
   tabPages?: Partial<Record<string, ReactNode>>;
 };
 
-export function Navbar({ tabPages }: NavbarProps) {
+export function Navbar({ hidden = false, tabPages }: NavbarProps) {
   const { pathname } = useLocation();
   const accessToken = useAuthStore((state) => state.accessToken);
   const { loginModal, openLoginModal } = useLoginRequiredModal('/my');
@@ -78,7 +80,15 @@ export function Navbar({ tabPages }: NavbarProps) {
       {previewPath && previewPage && (
         <NavbarTabPreview page={previewPage} path={previewPath} previewRef={previewRef} />
       )}
-      <div className="pointer-events-auto relative flex h-14 w-56.5 items-center rounded-circle border border-secondary bg-primary-black p-1">
+      {/* nav 가 아니라 여기를 옮긴다. nav 에 translate 를 주면 안의 fixed 탭 미리보기 기준이 nav 로 바뀐다.
+          키보드로 탭에 포커스하면 숨어 있어도 올라온다 */}
+      <div
+        className={cn(
+          'pointer-events-auto relative flex h-14 w-56.5 items-center rounded-circle border border-secondary bg-primary-black p-1',
+          'transition-transform duration-base ease-emphasized has-focus-visible:translate-y-0',
+          hidden && 'translate-y-navbar-clearance',
+        )}
+      >
         {/* 선택 알약 하나를 옮긴다. 안의 채움 아이콘 줄은 반대로 같이 움직여 제자리에 머물고,
             알약이 지나가는 자리에서만 보여 선 → 채움 아이콘이 위치에 따라 바뀐다 */}
         {activeIndex >= 0 && (

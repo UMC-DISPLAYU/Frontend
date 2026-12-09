@@ -28,7 +28,8 @@ export function Toaster({ hasNavbar }: ToasterProps) {
     >
       <div
         className={cn(
-          'flex justify-center px-gutter',
+          // 냅바가 스크롤로 숨고 나타날 때 같이 움직인다
+          'flex justify-center px-gutter transition-[padding] duration-base ease-emphasized',
           bottomObstructionHeight === 0 &&
             (hasNavbar ? 'pb-navbar-clearance' : 'pb-safe-area-bottom'),
         )}

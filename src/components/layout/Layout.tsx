@@ -9,6 +9,7 @@ import { cn } from '@/utils/cn';
 import { FooterContext } from './FooterContext';
 import { Navbar } from './Navbar';
 import { useReportNavbarPresence } from './navbarPresence';
+import { useHideNavbarOnScroll } from './useHideNavbarOnScroll';
 
 type LayoutProps = {
   /** 냅바 탭 경로별 화면. 탭 사이를 가로로 밀 때 옆 탭을 미리 그린다(Navbar) */
@@ -42,7 +43,9 @@ export function Layout({ navbarTabPages }: LayoutProps) {
 
   // 키보드가 열리면 냅바를 숨긴다. 본문 하단 여백은 shouldShowNavbar 기준이라 입력 중에 레이아웃이 흔들리지 않는다
   const isNavbarVisible = shouldShowNavbar && !isKeyboardOpen;
-  useReportNavbarPresence(isNavbarVisible);
+  // 스크롤로 잠깐 숨는 것은 FooterContext 에 알리지 않는다. 알리면 냅바 기준 하단 요소가 스크롤마다 들썩인다
+  const isNavbarScrollHidden = useHideNavbarOnScroll();
+  useReportNavbarPresence(isNavbarVisible && !isNavbarScrollHidden);
 
   // useHideNavbar 가 context 를 effect 의존성으로 쓰므로 렌더마다 새 객체를 만들지 않는다
   const footerContextValue = useMemo(
@@ -60,7 +63,7 @@ export function Layout({ navbarTabPages }: LayoutProps) {
           <Outlet />
         </main>
 
-        {isNavbarVisible && <Navbar tabPages={navbarTabPages} />}
+        {isNavbarVisible && <Navbar hidden={isNavbarScrollHidden} tabPages={navbarTabPages} />}
       </div>
     </FooterContext.Provider>
   );
